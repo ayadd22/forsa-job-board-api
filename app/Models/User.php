@@ -71,4 +71,9 @@ class User extends Authenticatable
     {
         return $this->hasMany(AuditLog::class);
     }
+
+    public function hasRole(string $role): bool
+    {
+    return $this->roles()->where('slug', $role)->exists();
+    }
 }
