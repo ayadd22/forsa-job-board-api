@@ -38,6 +38,13 @@ class JobPolicy
             || $this->canManageCompany($user, $job->company);
     }
 
+
+    public function close(User $user, Job $job): bool
+   {
+    return $user->hasRole('admin')
+        || $this->canManageCompany($user, $job->company);
+   }
+
     public function delete(User $user, Job $job): bool
     {
         return $user->hasRole('admin')

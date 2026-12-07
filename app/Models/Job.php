@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 use App\Enums\JobStatus;
 use App\Enums\EmploymentType;
 use App\Enums\WorkplaceType;
+use Illuminate\Database\Eloquent\Builder;
+use App\Models\Scopes\PublishedJobScope;
 
 class Job extends Model
 {
@@ -45,6 +47,57 @@ class Job extends Model
             'employment_type' => EmploymentType::class,
             'workplace_type' => WorkplaceType::class,
         ];
+    }
+
+
+
+
+
+
+    public function scopeFilterCity(Builder $query, string $city): Builder
+    {
+        return $query->where('location', 'like', "%{$city}%");
+    }
+
+    public function scopeSalaryRange(Builder $query, ?float $minSalary = null, ?float $maxSalary = null): Builder
+    {
+        if ($minSalary !== null) {
+            $query->where(function (Builder $query) use ($minSalary) {
+                $query->whereNull('salary_max')
+                    ->orWhere('salary_max', '>=', $minSalary);
+            });
+        }
+
+        if ($maxSalary !== null) {
+            $query->where(function (Builder $query) use ($maxSalary) {
+                $query->whereNull('salary_min')
+                    ->orWhere('salary_min', '<=', $maxSalary);
+            });
+        }
+
+        return $query;
+    }
+
+    public function scopeFilterEmploymentType(Builder $query, string $type): Builder
+    {
+        return $query->where('employment_type', $type);
+    }
+
+    public function scopeFilterWorkplaceType(Builder $query, string $type): Builder
+    {
+        return $query->where('workplace_type', $type);
+    }
+
+    public function scopeFilterSkill(Builder $query, string $skill): Builder
+    {
+        return $query->whereHas('skills', function (Builder $query) use ($skill) {
+            $query->where('skills.slug', $skill);
+        });
+    }
+
+    protected static function booted(): void
+    {
+        static::addGlobalScope(new PublishedJobScope);
     }
 
     public function company(): BelongsTo
