@@ -240,4 +240,103 @@ class ApplicationControllerTest extends TestCase
             'job_id' => $expiredJob->id,
         ]);
     }
+
+    public function test_candidate_cannot_mass_assign_application_fields(): void
+    {
+        $anotherCandidate = User::factory()->create();
+        $anotherCandidate->roles()->attach(
+            Role::where('slug', 'candidate')->first()
+        );
+
+        Sanctum::actingAs($anotherCandidate);
+
+        $response = $this->postJson(
+            "/api/jobs/{$this->job->id}/applications",
+            [
+                'cover_letter' => 'I am interested in this position.',
+                'user_id' => $this->employer->id,
+                'status' => 'accepted',
+                'applied_at' => '2020-01-01 00:00:00',
+            ]
+        );
+
+        $response->assertCreated()
+            ->assertJsonPath('data.status', 'submitted');
+
+        $this->assertDatabaseHas('applications', [
+            'user_id' => $anotherCandidate->id,
+            'job_id' => $this->job->id,
+            'status' => 'submitted',
+        ]);
+
+        $this->assertDatabaseMissing('applications', [
+            'user_id' => $this->employer->id,
+            'job_id' => $this->job->id,
+        ]);
+    }
+
+
+    public function test_application_submission_is_rate_limited_after_five_attempts(): void
+    {
+        $jobs = [];
+
+        for ($i = 0; $i < 6; $i++) {
+            $jobs[] = Job::create([
+                'company_id' => $this->job->company_id,
+                'created_by' => $this->employer->id,
+                'title' => "Laravel Developer {$i}",
+                'slug' => "laravel-developer-{$i}",
+                'description' => 'Laravel backend position.',
+                'employment_type' => 'full_time',
+                'workplace_type' => 'remote',
+                'status' => JobStatus::PUBLISHED,
+                'published_at' => now(),
+            ]);
+        }
+
+        Sanctum::actingAs($this->candidate);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson(
+                "/api/jobs/{$jobs[$i]->id}/applications"
+            )->assertCreated();
+        }
+
+        $response = $this->postJson(
+            "/api/jobs/{$jobs[5]->id}/applications"
+        );
+
+        $response->assertTooManyRequests()
+            ->assertJson([
+                'message' => 'Too many application attempts. Please try again later.',
+            ]);
+    }
+
+
+    public function test_status_change_creates_audit_log(): void
+    {
+        Sanctum::actingAs($this->employer);
+
+        $response = $this->patchJson(
+            "/api/applications/{$this->application->id}/status",
+            ['status' => 'under_review']
+        );
+
+        $response->assertOk();
+
+        $this->assertDatabaseHas('audit_logs', [
+            'user_id' => $this->employer->id,
+            'auditable_type' => $this->application->getMorphClass(),
+            'auditable_id' => $this->application->id,
+            'action' => 'status_changed',
+        ]);
+
+        $log = \App\Models\AuditLog::where(
+            'auditable_id',
+            $this->application->id
+        )->first();
+
+        $this->assertEquals('submitted', $log->old_values['status']);
+        $this->assertEquals('under_review', $log->new_values['status']);
+    }
 }

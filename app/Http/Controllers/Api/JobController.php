@@ -6,9 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\Company;
 use App\Models\Job;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use App\Http\Resources\JobResource;
+use Illuminate\Support\Facades\Cache;
+
+
+
 
 class JobController extends Controller
 {
@@ -42,21 +45,11 @@ class JobController extends Controller
 
         $this->authorize('create', [Job::class, $company]);
 
-        $slug = Str::slug($validated['title']);
-        $uniqueSlug = $slug;
-        $counter = 1;
 
-        while (
-            Job::where('company_id', $company->id)
-            ->where('slug', $uniqueSlug)
-            ->exists()
-        ) {
-            $uniqueSlug = $slug . '-' . $counter++;
-        }
 
         $job = $company->jobs()->create([
             ...$validated,
-            'slug' => $uniqueSlug,
+
             'created_by' => $request->user()->id,
             'status' => \App\Enums\JobStatus::DRAFT,
         ]);
@@ -99,23 +92,6 @@ class JobController extends Controller
             'salary_currency' => ['sometimes', 'nullable', 'string', 'size:3'],
             'expires_at' => ['sometimes', 'nullable', 'date', 'after:today'],
         ]);
-
-        if (isset($validated['title'])) {
-            $baseSlug = Str::slug($validated['title']);
-            $slug = $baseSlug;
-            $counter = 1;
-
-            while (
-                Job::where('company_id', $job->company_id)
-                ->where('slug', $slug)
-                ->where('id', '!=', $job->id)
-                ->exists()
-            ) {
-                $slug = $baseSlug . '-' . $counter++;
-            }
-
-            $validated['slug'] = $slug;
-        }
 
         $job->update($validated);
 
@@ -218,12 +194,18 @@ class JobController extends Controller
 
 
 
+
     public function index(Request $request)
     {
         $validated = $request->validate([
             'city' => ['nullable', 'string', 'max:255'],
             'min_salary' => ['nullable', 'numeric', 'min:0'],
-            'max_salary' => ['nullable', 'numeric', 'min:0', 'gte:min_salary'],
+            'max_salary' => [
+                'nullable',
+                'numeric',
+                'min:0',
+                'gte:min_salary',
+            ],
             'employment_type' => [
                 'nullable',
                 Rule::enum(\App\Enums\EmploymentType::class),
@@ -234,6 +216,20 @@ class JobController extends Controller
             ],
             'skill' => ['nullable', 'string', 'exists:skills,slug'],
         ]);
+
+        $hasFilters = collect($validated)
+            ->contains(fn($value) => $value !== null);
+
+        if (! $hasFilters && ! $request->has('page')) {
+            $jobs = Cache::remember('jobs.active', 300, function () {
+                return Job::query()
+                    ->with(['company', 'skills'])
+                    ->latest()
+                    ->paginate(10);
+            });
+
+            return JobResource::collection($jobs);
+        }
 
         $query = Job::query()->with(['company', 'skills']);
 
@@ -263,5 +259,18 @@ class JobController extends Controller
         $jobs = $query->latest()->paginate(10);
 
         return JobResource::collection($jobs);
+    }
+
+
+    public function show(string $slug)
+    {
+        $job = Cache::remember("jobs.{$slug}", 300, function () use ($slug) {
+            return Job::query()
+                ->with(['company', 'skills'])
+                ->where('slug', $slug)
+                ->firstOrFail();
+        });
+
+        return JobResource::make($job);
     }
 }
