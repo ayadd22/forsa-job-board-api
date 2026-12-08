@@ -40,6 +40,12 @@ class JobResource extends JsonResource
 
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
+
+            'match_percentage' => $this->when(
+                isset($this->match_percentage),
+                fn() => $this->match_percentage
+            ),
+
         ];
     }
 }

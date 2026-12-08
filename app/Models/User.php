@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class User extends Authenticatable
 {
@@ -33,6 +34,12 @@ class User extends Authenticatable
         ];
     }
 
+
+    public function candidateProfile(): HasOne
+    {
+        return $this->hasOne(CandidateProfile::class);
+    }
+
     public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class);
@@ -47,7 +54,7 @@ class User extends Authenticatable
 
     public function skills(): BelongsToMany
     {
-        return $this->belongsToMany(Skill::class)
+        return $this->belongsToMany(Skill::class, 'user_skill')
             ->withPivot('proficiency_level')
             ->withTimestamps();
     }
@@ -74,6 +81,6 @@ class User extends Authenticatable
 
     public function hasRole(string $role): bool
     {
-    return $this->roles()->where('slug', $role)->exists();
+        return $this->roles()->where('slug', $role)->exists();
     }
 }

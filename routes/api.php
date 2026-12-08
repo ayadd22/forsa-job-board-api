@@ -7,7 +7,10 @@ use App\Http\Controllers\Api\CompanyController;
 use App\Http\Controllers\Api\JobController;
 use App\Models\Job;
 use App\Models\Scopes\PublishedJobScope;
-
+use App\Http\Controllers\Api\CandidateProfileController;
+use App\Http\Controllers\Api\CandidateSkillController;
+use App\Http\Controllers\Api\CandidateJobController;
+use App\Http\Controllers\Api\ApplicationController;
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -52,7 +55,26 @@ Route::middleware('auth:sanctum')->group(function () {
   Route::put('/jobs/{job}/skills', [JobController::class, 'syncSkills']);
   Route::get('/jobs', [JobController::class, 'index']);
   Route::bind('job', function (string $value) {
-    return Job::withoutGlobalScope(PublishedJobScope::class)
-      ->findOrFail($value);
+    return Job::withoutGlobalScope(PublishedJobScope::class)->findOrFail($value);
   });
+
+ 
+
+  Route::middleware('role:candidate')->group(function () {
+    Route::get('/candidate/profile', [CandidateProfileController::class, 'show']);
+    Route::post('/candidate/profile', [CandidateProfileController::class, 'store']);
+    Route::put('/candidate/profile', [CandidateProfileController::class, 'update']);
+
+    Route::get('/candidate/skills', [CandidateSkillController::class, 'index']);
+    Route::put('/candidate/skills', [CandidateSkillController::class, 'sync']);
+
+    Route::get('/candidate/jobs', [CandidateJobController::class, 'index']);
+
+    Route::post('/jobs/{job}/applications', [ApplicationController::class, 'store']);
+    Route::get('/candidate/applications', [ApplicationController::class, 'index']);
+    Route::patch('/candidate/applications/{application}/withdraw', [ApplicationController::class, 'withdraw']);
+    
+  });
+
+  Route::patch('/applications/{application}/status', [ApplicationController::class, 'updateStatus']);
 });

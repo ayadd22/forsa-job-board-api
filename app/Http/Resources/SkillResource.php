@@ -16,7 +16,12 @@ class SkillResource extends JsonResource
 
             'is_required' => $this->whenPivotLoaded(
                 'job_skill',
-                fn () => (bool) $this->pivot->is_required
+                fn() => (bool) $this->pivot->is_required
+            ),
+
+            'proficiency_level' => $this->whenPivotLoaded(
+                'user_skill',
+                fn() => $this->pivot->proficiency_level
             ),
         ];
     }

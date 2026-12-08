@@ -17,7 +17,7 @@ class Skill extends Model
 
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class)
+        return $this->belongsToMany(User::class, 'user_skill')
             ->withPivot('proficiency_level')
             ->withTimestamps();
     }
