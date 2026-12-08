@@ -11,6 +11,11 @@ use App\Http\Controllers\Api\CandidateProfileController;
 use App\Http\Controllers\Api\CandidateSkillController;
 use App\Http\Controllers\Api\CandidateJobController;
 use App\Http\Controllers\Api\ApplicationController;
+use App\Http\Controllers\Api\CvController;
+
+
+
+
 
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
@@ -58,7 +63,7 @@ Route::middleware('auth:sanctum')->group(function () {
     return Job::withoutGlobalScope(PublishedJobScope::class)->findOrFail($value);
   });
 
- 
+
 
   Route::middleware('role:candidate')->group(function () {
     Route::get('/candidate/profile', [CandidateProfileController::class, 'show']);
@@ -73,8 +78,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/jobs/{job}/applications', [ApplicationController::class, 'store']);
     Route::get('/candidate/applications', [ApplicationController::class, 'index']);
     Route::patch('/candidate/applications/{application}/withdraw', [ApplicationController::class, 'withdraw']);
+
+    Route::post('/candidate/applications/{application}/cv', [CvController::class, 'store']);
     
   });
-
+  Route::get('/applications/{application}/cv', [CvController::class, 'download']);
   Route::patch('/applications/{application}/status', [ApplicationController::class, 'updateStatus']);
 });

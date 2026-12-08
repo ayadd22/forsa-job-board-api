@@ -25,6 +25,14 @@ class ApplicationPolicy
             || $this->canReviewApplications($user, $application);
     }
 
+
+    public function downloadCv(User $user, Application $application): bool
+    {
+        return $user->hasRole('admin')
+            || $this->canReviewApplications($user, $application);
+    }
+
+    
     public function updateStatus(User $user, Application $application): bool
     {
         return $user->hasRole('admin')
