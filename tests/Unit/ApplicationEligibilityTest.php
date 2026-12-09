@@ -10,34 +10,15 @@ use App\Policies\ApplicationPolicy;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-/**
- * Tests ApplicationPolicy::create() — the gate that guards who may apply.
- *
- * The rule from the codebase (ApplicationPolicy::create):
- *
- *   return $user->hasRole('admin')
- *       || (
- *           $user->hasRole('candidate')
- *           && ! $user->hasRole('employer')
- *           && $job->status === JobStatus::PUBLISHED
- *       );
- *
- * We use anonymous-class doubles so this stays a pure unit test with no
- * database or Laravel bootstrap overhead.
- */
 class ApplicationEligibilityTest extends TestCase
 {
-    // -----------------------------------------------------------------------
-    // Doubles
-    // -----------------------------------------------------------------------
-
-    /** Create a User-like object whose hasRole() answers are scripted. */
+   
     private function makeUser(array $roles): User
     {
         return new class($roles) extends User {
             public function __construct(private array $roles)
             {
-                // Skip Eloquent constructor to stay pure.
+             
             }
 
             public function hasRole(string $role): bool
@@ -47,7 +28,7 @@ class ApplicationEligibilityTest extends TestCase
         };
     }
 
-    /** Create a Job stub with a fixed status (no DB). */
+   
     private function makeJob(JobStatus $status): Job
     {
         $job = new Job();
@@ -56,9 +37,7 @@ class ApplicationEligibilityTest extends TestCase
         return $job;
     }
 
-    // -----------------------------------------------------------------------
-    // Tests
-    // -----------------------------------------------------------------------
+  
 
     #[Test]
     public function a_candidate_can_apply_to_a_published_job(): void
@@ -103,7 +82,7 @@ class ApplicationEligibilityTest extends TestCase
     public function an_employer_user_cannot_apply_even_to_a_published_job(): void
     {
         $policy = new ApplicationPolicy();
-        // A user who carries the employer role (even alongside candidate) is blocked.
+        
         $user = $this->makeUser(['candidate', 'employer']);
         $job  = $this->makeJob(JobStatus::PUBLISHED);
 

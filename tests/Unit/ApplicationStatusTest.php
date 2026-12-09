@@ -10,24 +10,6 @@ use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
-/**
- * Tests ApplicationService::updateStatus() transition rules.
- *
- * The allowed-transitions map from the codebase:
- *
- *   'submitted'    => ['under_review', 'rejected']
- *   'under_review' => ['interview', 'accepted', 'rejected']
- *   'interview'    => ['accepted', 'rejected']
- *   'accepted'     => []          ← terminal
- *   'rejected'     => []          ← terminal
- *   'withdrawn'    => []          ← terminal
- *
- * updateStatus() returns the refreshed Application on success, or null
- * when the transition is invalid.
- *
- * We use Event::fake() to suppress real event dispatching and an in-memory
- * SQLite database (via phpunit.xml) so no external services are required.
- */
 class ApplicationStatusTest extends TestCase
 {
     use \Illuminate\Foundation\Testing\RefreshDatabase;
@@ -41,13 +23,10 @@ class ApplicationStatusTest extends TestCase
         Event::fake([ApplicationStatusChanged::class]);
     }
 
-    // -----------------------------------------------------------------------
-    // Helper: persist a minimal Application with the given status.
-    // -----------------------------------------------------------------------
-
+    
     private function makeApplication(ApplicationStatus $status): Application
     {
-        // We need a real persisted Application so update()/fresh() work.
+        
         $user    = \App\Models\User::factory()->create();
         $company = \App\Models\Company::factory()->create();
         $job     = \App\Models\Job::factory()->create([
@@ -65,9 +44,7 @@ class ApplicationStatusTest extends TestCase
         ]);
     }
 
-    // -----------------------------------------------------------------------
-    // Valid forward transitions
-    // -----------------------------------------------------------------------
+   
 
     #[Test]
     public function submitted_can_transition_to_under_review(): void
@@ -113,10 +90,7 @@ class ApplicationStatusTest extends TestCase
         $this->assertEquals(ApplicationStatus::REJECTED, $result->status);
     }
 
-    // -----------------------------------------------------------------------
-    // Invalid / backwards transitions
-    // -----------------------------------------------------------------------
-
+   
     #[Test]
     public function interview_cannot_move_backwards_to_under_review(): void
     {
@@ -128,7 +102,7 @@ class ApplicationStatusTest extends TestCase
             $result,
             'Moving from interview back to under_review must be rejected.'
         );
-        // The status in the DB must remain unchanged.
+       
         $this->assertEquals(
             ApplicationStatus::INTERVIEW,
             $application->fresh()->status

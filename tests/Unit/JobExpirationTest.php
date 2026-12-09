@@ -10,23 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
-/**
- * Tests job expiration behavior in the actual production code.
- *
- * Two production components are exercised:
- *
- *  1. PublishedJobScope — the global scope on Job that restricts queries
- *     to published, non-expired rows:
- *       WHERE status = 'published'
- *       AND (expires_at IS NULL OR expires_at >= now())
- *
- *  2. CloseExpiredJobs artisan command — marks published jobs whose
- *     expires_at <= now() as EXPIRED:
- *       jobs:close-expired
- *
- * Carbon::setTestNow() pins the clock for every test so that the SQL
- * comparisons against now() are deterministic regardless of execution speed.
- */
+
 class JobExpirationTest extends TestCase
 {
     use RefreshDatabase;
@@ -34,7 +18,7 @@ class JobExpirationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // Pin the clock to a fixed moment for the entire test.
+       
         Carbon::setTestNow(Carbon::create(2026, 6, 15, 12, 0, 0));
     }
 
@@ -44,12 +28,7 @@ class JobExpirationTest extends TestCase
         parent::tearDown();
     }
 
-    // -----------------------------------------------------------------------
-    // PublishedJobScope
-    //
-    // Job::query() uses the global scope automatically.
-    // Job::withoutGlobalScopes() bypasses it — used to confirm rows exist.
-    // -----------------------------------------------------------------------
+   
 
     #[Test]
     public function published_job_with_past_expires_at_is_excluded_by_scope(): void
@@ -57,13 +36,13 @@ class JobExpirationTest extends TestCase
         $job = Job::factory()->create([
             'status'       => JobStatus::PUBLISHED,
             'published_at' => now()->subDays(10),
-            'expires_at'   => now()->subSecond(), // one second in the past
+            'expires_at'   => now()->subSecond(), 
         ]);
 
-        // The row exists in the database.
+        
         $this->assertDatabaseHas('jobs', ['id' => $job->id]);
 
-        // But the global scope hides it from normal queries.
+      
         $this->assertNull(
             Job::query()->find($job->id),
             'A published job with a past expires_at must be hidden by PublishedJobScope.'
@@ -100,12 +79,7 @@ class JobExpirationTest extends TestCase
         );
     }
 
-    // -----------------------------------------------------------------------
-    // CloseExpiredJobs artisan command
-    //
-    // The command queries withoutGlobalScope(PublishedJobScope::class) so it
-    // can see published rows that the scope would otherwise hide.
-    // -----------------------------------------------------------------------
+    
 
     #[Test]
     public function close_expired_jobs_command_marks_past_expiry_job_as_expired(): void

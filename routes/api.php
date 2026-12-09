@@ -27,18 +27,6 @@ Route::middleware('auth:sanctum')->group(function () {
   Route::post('/logout', [AuthController::class, 'logout']);
   Route::get('/me', [AuthController::class, 'me']);
 
-  // Role test routes
-  Route::get('/candidate-test', function () {
-    return response()->json([
-      'message' => 'Candidate access granted.',
-    ]);
-  })->middleware('role:candidate');
-
-  Route::get('/admin-test', function () {
-    return response()->json([
-      'message' => 'Admin access granted.',
-    ]);
-  })->middleware('role:admin');
 
   // Company management
   Route::get('/companies/{company}/members', [CompanyMemberController::class, 'index']);

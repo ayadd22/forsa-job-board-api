@@ -249,15 +249,7 @@ class CvControllerTest extends TestCase
         );
     }
 
-    /**
-     * Scenario 9 — An executable file disguised as a PDF must be rejected.
-     *
-     * FileUploadService checks str_starts_with(file_contents, '%PDF-').
-     * A file crafted with Windows PE magic bytes (MZ header) as its content
-     * but carrying a .pdf extension and application/pdf MIME type will pass
-     * the extension and MIME checks but fail the magic-byte check, resulting
-     * in HTTP 422 with a validation error on the 'cv' field.
-     */
+    
     public function test_executable_file_disguised_as_pdf_is_rejected(): void
     {
         Sanctum::actingAs($this->candidate);
@@ -287,11 +279,7 @@ class CvControllerTest extends TestCase
         );
     }
 
-    /**
-     * Scenario 9 (variant) — ELF binary disguised as PDF is also rejected.
-     *
-     * Linux ELF magic bytes (\x7fELF) likewise fail the '%PDF-' check.
-     */
+   
     public function test_elf_binary_disguised_as_pdf_is_rejected(): void
     {
         Sanctum::actingAs($this->candidate);
@@ -316,16 +304,7 @@ class CvControllerTest extends TestCase
         $this->assertDatabaseCount('attachments', 0);
     }
 
-    /**
-     * Scenario 7 (explicit other-candidate variant) — A second candidate
-     * who did not submit the application must not be able to download the
-     * CV through the company download endpoint.
-     *
-     * ApplicationPolicy::downloadCv() permits only admins and company
-     * reviewers — it never permits any candidate, including the owner of
-     * the application. This test makes the scenario explicit by using a
-     * candidate account that is entirely unrelated to the application.
-     */
+   
     public function test_unrelated_candidate_cannot_download_another_candidates_cv(): void
     {
         $path = "cvs/{$this->application->id}/test-cv.pdf";
@@ -357,47 +336,27 @@ class CvControllerTest extends TestCase
         $response->assertForbidden();
     }
 
-    /**
-     * Scenario 16 — A CV stored on the private disk must not be reachable
-     * through the public storage URL without a valid signed URL.
-     *
-     * The 'private' filesystem disk has 'serve' => false and its root
-     * maps to storage/app/private, which is not in the public symlink.
-     *
-     * Laravel 12 registers a /storage/* route for local disks. Access
-     * to private files on that route requires a signed URL
-     * (hasValidRelativeSignature()). Without a signature the framework
-     * calls abort_unless(..., $isProduction ? 404 : 403).
-     *
-     * In the testing environment (APP_ENV=testing, isProduction=false)
-     * an unsigned request returns HTTP 403. In production it would return
-     * 404. Either way the file is not served — this test asserts the
-     * framework actively blocks the request (not 2xx) when no valid
-     * signature is present.
-     */
+    
     public function test_private_cv_file_is_not_accessible_through_public_storage_url(): void
     {
         $filename = 'secret-cv.pdf';
         $path     = "cvs/{$this->application->id}/{$filename}";
 
-        // Store the file on the faked private disk.
+       
         Storage::disk('private')->put($path, "%PDF-1.4\nSensitive CV content");
 
-        // Confirm it exists on the private disk.
+       
         $this->assertTrue(Storage::disk('private')->exists($path));
 
-        // Attempt to reach it via the /storage/* URL with no signature.
-        // ServeFile requires a valid signed URL for private-visibility files.
-        // Without one it aborts: 403 in non-production, 404 in production.
+        
         $response = $this->get("/storage/{$path}");
 
-        // The file must not be served (not a 2xx response).
         $this->assertTrue(
             in_array($response->getStatusCode(), [403, 404], true),
             "Expected 403 or 404 for an unsigned private file request, got {$response->getStatusCode()}."
         );
 
-        // In the testing environment specifically, the framework returns 403.
+       
         $response->assertForbidden();
     }
 }
