@@ -156,6 +156,80 @@ Access is restricted to authenticated users with the `admin` role.
 
 For production deployments, run Horizon under a process manager such as Supervisor to keep it running.
 
+## Automated Tasks & Scheduler
+
+Forsa uses Laravel Artisan Commands and Scheduler to automate periodic operations.
+
+### Artisan Commands
+
+**1. Close Expired Jobs**
+
+The `jobs:close-expired` command automatically changes published jobs to `expired` when their application deadline has passed.
+
+Run manually:
+
+```bash
+php artisan jobs:close-expired
+```
+
+**2. Weekly Company Reports**
+
+The `companies:weekly-report` command generates and emails a weekly applications report to company owners and HR users.
+
+The report includes applications submitted during the last 7 days, grouped by their current status:
+
+- New applications (`submitted`).
+- Under review (`under_review`).
+- Interviews (`interview`).
+- Accepted applications (`accepted`).
+- Rejected applications (`rejected`).
+
+Run manually:
+
+```bash
+php artisan companies:weekly-report
+```
+
+Configure a working mail driver and email credentials in `.env` before sending reports in production.
+
+### Scheduled Tasks
+
+Both commands are registered in `routes/console.php`:
+
+| Task | Schedule |
+|---|---|
+| Close expired jobs | Daily at 00:00 |
+| Send weekly company reports | Every Monday at 08:00 |
+
+Both scheduled tasks use:
+
+- `withoutOverlapping()` to prevent overlapping executions.
+- `onOneServer()` to prevent duplicate execution across multiple application servers.
+
+These features require a cache store that supports atomic locks. When running multiple application servers, they must share the same cache backend.
+
+### Running the Scheduler
+
+For local development, start the scheduler worker:
+
+```bash
+php artisan schedule:work
+```
+
+For Linux production servers, configure a Cron Job to execute Laravel's scheduler every minute:
+
+```bash
+* * * * * cd /path-to-your-project && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Replace `/path-to-your-project` with the actual project directory.
+
+To inspect registered scheduled tasks:
+
+```bash
+php artisan schedule:list
+```
+
 ## Running Tests
 
 Run the complete test suite:
