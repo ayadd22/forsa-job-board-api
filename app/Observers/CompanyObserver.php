@@ -2,8 +2,8 @@
 
 namespace App\Observers;
 
-use App\Models\AuditLog;
 use App\Models\Company;
+use App\Models\AuditLog;
 use Illuminate\Support\Facades\Auth;
 
 class CompanyObserver

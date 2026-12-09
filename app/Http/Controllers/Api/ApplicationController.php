@@ -8,6 +8,8 @@ use App\Models\Application;
 use App\Models\Job;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
+use App\Events\ApplicationSubmitted;
+use App\Events\ApplicationStatusChanged;
 
 
 class ApplicationController extends Controller
@@ -43,6 +45,7 @@ class ApplicationController extends Controller
             'status' => 'submitted',
             'applied_at' => now(),
         ]);
+        ApplicationSubmitted::dispatch($application);
 
         return (new ApplicationResource($application->load('job.company')))
             ->response()
@@ -104,10 +107,17 @@ class ApplicationController extends Controller
             ], 422);
         }
 
+        $oldStatus = $currentStatus;
+
         $application->update([
             'status' => $newStatus,
         ]);
 
+        ApplicationStatusChanged::dispatch(
+            $application->fresh(),
+            $oldStatus,
+            $newStatus
+        );
         return response()->json([
             'message' => 'Application status updated successfully.',
             'application' => new ApplicationResource($application->fresh()),

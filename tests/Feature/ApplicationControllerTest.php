@@ -11,6 +11,14 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
+use App\Events\ApplicationSubmitted;
+use App\Events\ApplicationStatusChanged;
+use Illuminate\Support\Facades\Event;
+use App\Listeners\NotifyCompanyAboutNewApplication;
+use App\Listeners\NotifyCandidateAboutStatusChange;
+use App\Notifications\NewApplicationNotification;
+use App\Notifications\ApplicationStatusNotification;
+use Illuminate\Support\Facades\Notification;
 
 class ApplicationControllerTest extends TestCase
 {
@@ -338,5 +346,93 @@ class ApplicationControllerTest extends TestCase
 
         $this->assertEquals('submitted', $log->old_values['status']);
         $this->assertEquals('under_review', $log->new_values['status']);
+    }
+    public function test_candidate_application_dispatches_application_submitted_event(): void
+    {
+        $anotherCandidate = User::factory()->create();
+        $anotherCandidate->roles()->attach(
+            Role::where('slug', 'candidate')->first()
+        );
+
+        Event::fake([ApplicationSubmitted::class]);
+
+        Sanctum::actingAs($anotherCandidate);
+
+        $response = $this->postJson(
+            "/api/jobs/{$this->job->id}/applications"
+        );
+
+        $response->assertCreated();
+
+        Event::assertDispatched(
+            ApplicationSubmitted::class,
+            fn($event) =>
+            $event->application->user_id === $anotherCandidate->id
+                && $event->application->job_id === $this->job->id
+        );
+    }
+
+    public function test_application_status_update_dispatches_status_changed_event(): void
+    {
+        Event::fake([ApplicationStatusChanged::class]);
+
+        Sanctum::actingAs($this->employer);
+
+        $response = $this->patchJson(
+            "/api/applications/{$this->application->id}/status",
+            ['status' => 'under_review']
+        );
+
+        $response->assertOk();
+
+        Event::assertDispatched(
+            ApplicationStatusChanged::class,
+            fn($event) =>
+            $event->application->id === $this->application->id
+                && $event->oldStatus === 'submitted'
+                && $event->newStatus === 'under_review'
+        );
+    }
+
+    public function test_company_listener_sends_new_application_notification(): void
+    {
+        Notification::fake();
+
+        $listener = new NotifyCompanyAboutNewApplication();
+
+        $listener->handle(
+            new ApplicationSubmitted($this->application)
+        );
+
+        Notification::assertSentTo(
+            $this->employer,
+            NewApplicationNotification::class,
+            fn($notification) =>
+            $notification->application->id === $this->application->id
+        );
+    }
+
+    public function test_candidate_listener_sends_status_change_notification(): void
+    {
+        Notification::fake();
+
+        $listener = new NotifyCandidateAboutStatusChange();
+
+        $listener->handle(
+            new ApplicationStatusChanged(
+                $this->application,
+                'submitted',
+                'under_review'
+            )
+        );
+
+        Notification::assertSentTo(
+            $this->candidate,
+            ApplicationStatusNotification::class,
+            fn($notification) =>
+            $notification->application->id === $this->application->id
+                && $notification->oldStatus === 'submitted'
+                && $notification->newStatus === 'under_review'
+        );
     }
 }
