@@ -6,22 +6,23 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ApplicationResource;
 use App\Models\Application;
 use App\Models\Job;
+use App\Services\ApplicationService;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
-use App\Events\ApplicationSubmitted;
-use App\Events\ApplicationStatusChanged;
-
 
 class ApplicationController extends Controller
 {
+    public function __construct(
+        private ApplicationService $applicationService
+    ) {}
+
     public function store(Request $request, Job $job)
     {
         $this->authorize('create', [Application::class, $job]);
-        if ($request->user()->applications()->where('job_id', $job->id)->exists()) {
-            throw ValidationException::withMessages([
-                'job_id' => ['You have already applied for this job.'],
-            ]);
-        }
+
+        $this->applicationService->ensureNotApplied(
+            $request->user(),
+            $job
+        );
 
         $validated = $request->validate([
             'cover_letter' => ['nullable', 'string', 'max:5000'],
@@ -39,15 +40,15 @@ class ApplicationController extends Controller
             ], 422);
         }
 
-        $application = $request->user()->applications()->create([
-            'job_id' => $job->id,
-            'cover_letter' => $validated['cover_letter'] ?? null,
-            'status' => 'submitted',
-            'applied_at' => now(),
-        ]);
-        ApplicationSubmitted::dispatch($application);
+        $application = $this->applicationService->submit(
+            $request->user(),
+            $job,
+            $validated['cover_letter'] ?? null
+        );
 
-        return (new ApplicationResource($application->load('job.company')))
+        return (new ApplicationResource(
+            $application->load('job.company')
+        ))
             ->response()
             ->setStatusCode(201);
     }
@@ -67,18 +68,20 @@ class ApplicationController extends Controller
     {
         $this->authorize('withdraw', $application);
 
-        $application->update([
-            'status' => 'withdrawn',
-        ]);
+        $application = $this->applicationService->withdraw(
+            $application
+        );
 
         return response()->json([
             'message' => 'Application withdrawn successfully.',
-            'application' => new ApplicationResource($application->fresh()),
+            'application' => new ApplicationResource($application),
         ]);
     }
 
-    public function updateStatus(Request $request, Application $application)
-    {
+    public function updateStatus(
+        Request $request,
+        Application $application
+    ) {
         $this->authorize('updateStatus', $application);
 
         $validated = $request->validate([
@@ -89,38 +92,23 @@ class ApplicationController extends Controller
             ],
         ]);
 
-        $allowedTransitions = [
-            'submitted' => ['under_review', 'rejected'],
-            'under_review' => ['interview', 'accepted', 'rejected'],
-            'interview' => ['accepted', 'rejected'],
-            'accepted' => [],
-            'rejected' => [],
-            'withdrawn' => [],
-        ];
-
         $currentStatus = $application->status->value;
         $newStatus = $validated['status'];
 
-        if (! in_array($newStatus, $allowedTransitions[$currentStatus], true)) {
+        $updatedApplication = $this->applicationService->updateStatus(
+            $application,
+            $newStatus
+        );
+
+        if (! $updatedApplication) {
             return response()->json([
                 'message' => "Cannot change application status from {$currentStatus} to {$newStatus}.",
             ], 422);
         }
 
-        $oldStatus = $currentStatus;
-
-        $application->update([
-            'status' => $newStatus,
-        ]);
-
-        ApplicationStatusChanged::dispatch(
-            $application->fresh(),
-            $oldStatus,
-            $newStatus
-        );
         return response()->json([
             'message' => 'Application status updated successfully.',
-            'application' => new ApplicationResource($application->fresh()),
+            'application' => new ApplicationResource($updatedApplication),
         ], 200);
     }
 }

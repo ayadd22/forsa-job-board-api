@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Application;
-use App\Services\Files\CvUploadService;
+use App\Services\Files\FileUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
@@ -13,7 +13,7 @@ class CvController extends Controller
     public function store(
         Request $request,
         Application $application,
-        CvUploadService $cvUploadService
+        FileUploadService $fileUploadService
     ) {
         if ($application->user_id !== $request->user()->id) {
             return response()->json([
@@ -25,7 +25,7 @@ class CvController extends Controller
             'cv' => ['required', 'file', 'max:5120'],
         ]);
 
-        $attachment = $cvUploadService->upload(
+        $attachment = $fileUploadService->upload(
             $validated['cv'],
             $application,
             $request->user()

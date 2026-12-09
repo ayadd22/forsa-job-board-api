@@ -8,7 +8,7 @@ use RuntimeException;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 
-class ClamAvFileScanner implements FileScannerInterface
+class RealFileScanner implements FileScannerInterface
 {
     public function scan(UploadedFile $file): bool
     {

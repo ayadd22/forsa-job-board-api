@@ -3,7 +3,7 @@
 namespace App\Providers;
 
 use App\Contracts\FileScannerInterface;
-use App\Services\FileScanning\ClamAvFileScanner;
+use App\Services\FileScanning\RealFileScanner;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -23,7 +23,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(
             FileScannerInterface::class,
-            ClamAvFileScanner::class
+            RealFileScanner::class
         );
     }
 

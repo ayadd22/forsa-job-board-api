@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-class JobMatchService
+class SkillMatchService
 {
     public function calculate(array $candidateSkills, array $jobSkills): float
     {

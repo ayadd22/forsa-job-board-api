@@ -2,16 +2,16 @@
 
 namespace Tests\Unit;
 
-use App\Services\JobMatchService;
+use App\Services\SkillMatchService;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
-class JobMatchServiceTest extends TestCase
+class SkillMatchServiceTest extends TestCase
 {
     #[Test]
     public function it_calculates_skill_match_percentage(): void
     {
-        $service = new JobMatchService();
+        $service = new SkillMatchService();
 
         $result = $service->calculate(
             [1, 2, 3, 4],
@@ -24,7 +24,7 @@ class JobMatchServiceTest extends TestCase
     #[Test]
     public function it_returns_zero_when_job_has_no_required_skills(): void
     {
-        $service = new JobMatchService();
+        $service = new SkillMatchService();
 
         $result = $service->calculate([1, 2, 3], []);
 
@@ -34,7 +34,7 @@ class JobMatchServiceTest extends TestCase
     #[Test]
     public function it_returns_one_hundred_when_all_job_skills_match(): void
     {
-        $service = new JobMatchService();
+        $service = new SkillMatchService();
 
         $result = $service->calculate(
             [1, 2, 3],

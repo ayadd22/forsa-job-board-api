@@ -6,12 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\JobResource;
 use App\Models\Job;
 use App\Models\Scopes\PublishedJobScope;
-use App\Services\JobMatchService;
+use App\Services\SkillMatchService;
 use Illuminate\Http\Request;
+;
 
 class CandidateJobController extends Controller
 {
-    public function index(Request $request, JobMatchService $matchService)
+    public function index(Request $request, SkillMatchService $matchService)
     {
         $candidateSkillIds = $request->user()
             ->skills()

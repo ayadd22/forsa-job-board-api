@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 use RuntimeException;
 use Illuminate\Support\Str;
 
-class CvUploadService
+class FileUploadService
 {
     public function __construct(
         private FileScannerInterface $scanner
