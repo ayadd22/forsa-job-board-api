@@ -151,4 +151,56 @@ class CompanyControllerTest extends TestCase
             'name' => 'Admin Updated Company',
         ]);
     }
+
+    /**
+     * Scenario 8 — Company verification_status cannot be changed through
+     * the standard Update endpoint.
+     *
+     * CompanyController::update() only validates and passes through the
+     * fields: name, slug, description, website, industry.
+     * verification_status is deliberately absent from that list, so even
+     * an authorised owner cannot modify it via PUT /api/companies/{id}.
+     *
+     * This test confirms the field is silently ignored and the stored value
+     * remains unchanged regardless of what the request payload contains.
+     */
+    public function test_owner_cannot_change_verification_status_through_update_endpoint(): void
+    {
+        [$owner, $company] = $this->createCompanyWithOwner();
+
+        // Company starts as PENDING (the factory default).
+        $this->assertDatabaseHas('companies', [
+            'id'                  => $company->id,
+            'verification_status' => 'pending',
+        ]);
+
+        Sanctum::actingAs($owner);
+
+        $response = $this->putJson(
+            "/api/companies/{$company->id}",
+            [
+                'name'                => 'Legitimate Name Change',
+                'verification_status' => 'verified',   // must be ignored
+            ]
+        );
+
+        $response->assertOk();
+
+        // The name update succeeded …
+        $this->assertDatabaseHas('companies', [
+            'id'   => $company->id,
+            'name' => 'Legitimate Name Change',
+        ]);
+
+        // … but verification_status was not touched.
+        $this->assertDatabaseHas('companies', [
+            'id'                  => $company->id,
+            'verification_status' => 'pending',
+        ]);
+
+        $this->assertDatabaseMissing('companies', [
+            'id'                  => $company->id,
+            'verification_status' => 'verified',
+        ]);
+    }
 }
